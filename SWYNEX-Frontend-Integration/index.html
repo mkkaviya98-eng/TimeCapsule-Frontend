@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TimeCapsule | SWYNEX</title>
+<style>
+:root{--blue:#2563eb;--navy:#102a56;--pale:#eff6ff;--line:#dbeafe;--muted:#64748b}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:#f6f9ff;color:#172554}
+header{background:white;border-bottom:1px solid var(--line);padding:18px 6%;display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:22px;font-weight:800;color:var(--navy)}.brand span{color:var(--blue)}
+button{border:0;border-radius:10px;padding:11px 16px;background:var(--blue);color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#e8f1ff;color:var(--navy)}button:disabled{opacity:.55;cursor:wait}
+main{max-width:1050px;margin:38px auto;padding:0 20px}.hero{background:linear-gradient(120deg,#eaf3ff,#fff);border:1px solid var(--line);border-radius:22px;padding:30px;margin-bottom:24px}
+h1{margin:0 0 8px;font-size:34px;color:var(--navy)}p{color:var(--muted);line-height:1.6}
+.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:24px;margin-bottom:20px;box-shadow:0 8px 30px #1e40af0a}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.field{display:flex;flex-direction:column;gap:7px;margin:12px 0}
+input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white}
+textarea{min-height:90px;resize:vertical}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.status{padding:12px;border-radius:10px;margin:12px 0;display:none}.status.error{display:block;background:#fff1f2;color:#be123c}.status.info{display:block;background:#eff6ff;color:#1d4ed8}.status.success{display:block;background:#ecfdf5;color:#047857}
+.capsule{border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;background:#fbfdff}.capsule h3{margin:0 0 6px}.hidden{display:none}.muted{color:var(--muted);font-size:13px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}h1{font-size:27px}}
+</style></head>
+<body>
+<header><div class="brand">Time<span>Capsule</span></div><div class="row"><span class="muted">SWYNEX • Frontend Integration</span><button id="logoutBtn" class="secondary hidden">Logout</button></div></header>
+<main>
+<section class="hero"><h1>Preserve today. Revisit tomorrow.</h1><p>Create personal memory capsules, choose when they can be opened, and keep meaningful moments in one place.</p></section>
+<div id="globalStatus" class="status" role="status" aria-live="polite"></div>
+<section id="authSection" class="grid">
+ <div class="panel"><h2>Login</h2><form id="loginForm">
+  <label class="field">Email<input name="email" type="email" required placeholder="you@example.com"></label>
+  <label class="field">Password<input name="password" type="password" required placeholder="Your password"></label>
+  <button id="loginBtn">Login</button></form></div>
+ <div class="panel"><h2>Create account</h2><form id="signupForm">
+  <label class="field">Name<input name="name" required placeholder="Your name"></label>
+  <label class="field">Email<input name="email" type="email" required placeholder="you@example.com"></label>
+  <label class="field">Password<input name="password" type="password" minlength="6" required placeholder="At least 6 characters"></label>
+  <button id="signupBtn">Sign up</button></form></div>
+</section>
+<section id="appSection" class="hidden">
+ <div class="grid">
+  <div class="panel"><h2>Create a capsule</h2><form id="capsuleForm">
+   <label class="field">Title<input name="title" required placeholder="A memory to remember"></label>
+   <label class="field">Message<textarea name="message" required placeholder="Write your memory..."></textarea></label>
+   <label class="field">Unlock date and time<input name="unlockAt" type="datetime-local" required></label>
+   <button id="createBtn">Save capsule</button>
+  </form></div>
+  <div class="panel"><h2>Your memories</h2><div class="row"><p style="margin:0">Capsules saved to your account</p><button id="refreshBtn" class="secondary">Refresh</button></div><div id="capsuleList"><p class="muted">Log in to load your capsules.</p></div></div>
+ </div>
+</section>
+</main>
+<script>
+/* Set this to your deployed backend URL before publishing. Keep /api at the end. */
+const API_BASE = "http://localhost:5000/api";
+let authToken = "";
+const $ = (id) => document.getElementById(id);
+function showStatus(message, type="info"){const el=$("globalStatus");el.textContent=message;el.className="status "+type;}
+function setBusy(button,busy,label){button.disabled=busy;if(busy){button.dataset.old=button.textContent;button.textContent=label||"Please wait...";}else{button.textContent=button.dataset.old||button.textContent;}}
+async function api(path, options={}){
+ const headers={"Content-Type":"application/json",...(options.headers||{})};
+ if(authToken) headers.Authorization="Bearer "+authToken;
+ let response;
+ try{response=await fetch(API_BASE+path,{...options,headers});}
+ catch(e){throw new Error("Cannot reach the backend. Check that your API server is running and API_BASE is correct.");}
+ const data=await response.json().catch(()=>({message:"The server returned an unreadable response."}));
+ if(!response.ok) throw new Error(data.message||data.error||("Request failed ("+response.status+")"));
+ return data;
+}
+function showApp(){ $("authSection").classList.add("hidden");$("appSection").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");}
+function showAuth(){ $("authSection").classList.remove("hidden");$("appSection").classList.add("hidden");$("logoutBtn").classList.add("hidden");}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("loginBtn");setBusy(btn,true,"Logging in...");try{const body=Object.fromEntries(new FormData(e.target));const data=await api("/auth/login",{method:"POST",body:JSON.stringify(body)});authToken=data.token||data.accessToken||"";if(!authToken)throw new Error("Login response did not include a token. Check your backend response format.");showApp();showStatus("Login successful.","success");await loadCapsules();}catch(err){showStatus(err.message,"error");}finally{setBusy(btn,false);}});
+$("signupForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("signupBtn");setBusy(btn,true,"Creating account...");try{const body=Object.fromEntries(new FormData(e.target));await api("/auth/signup",{method:"POST",body:JSON.stringify(body)});showStatus("Account created. Please log in.","success");e.target.reset();}catch(err){showStatus(err.message,"error");}finally{setBusy(btn,false);}});
+$("capsuleForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("createBtn");setBusy(btn,true,"Saving...");try{const f=Object.fromEntries(new FormData(e.target));const body={title:f.title,message:f.message,unlockAt:new Date(f.unlockAt).toISOString()};await api("/capsules",{method:"POST",body:JSON.stringify(body)});showStatus("Capsule saved successfully.","success");e.target.reset();await loadCapsules();}catch(err){showStatus(err.message,"error");}finally{setBusy(btn,false);}});
+async function loadCapsules(){const list=$("capsuleList");list.innerHTML="<p class='muted'>Loading capsules...</p>";try{const data=await api("/capsules");const items=Array.isArray(data)?data:(data.capsules||data.items||[]);if(!items.length){list.innerHTML="<p class='muted'>No capsules yet. Create your first memory.</p>";return;}list.innerHTML=items.map(c=>`<article class="capsule"><h3>${escapeHtml(c.title||"Untitled capsule")}</h3><p>${escapeHtml(c.message||c.description||"")}</p><div class="muted">Unlock: ${escapeHtml(c.unlockAt||c.unlockDate||"Not specified")}</div></article>`).join("");}catch(err){list.innerHTML="<p class='muted'>Unable to load capsules.</p>";showStatus(err.message,"error");}}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+$("refreshBtn").addEventListener("click",loadCapsules);
+$("logoutBtn").addEventListener("click",()=>{authToken="";showAuth();showStatus("You have been logged out.","info");});
+</script></body></html>
